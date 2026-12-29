@@ -168,7 +168,9 @@ python tools/remap_tiny.py legacymappings/mappings tc4/decompiled/thaumcraft tc4
       - **원본과 다른 점**: 뒤로 가기(연구 사이를 오간 기록) 버튼과 재료를 누르면 그 레시피로 넘어가는 기능은 없어서 그리지 않는다. 화살표의 숨 쉬는 크기 변화도 뺐다.
       - jar가 없을 때 쓸 책 시트는 예전 우리 책 그림을 원본 책 영역에 맞춰 넣고 장식·화살표를 같은 자리에 그렸고, 둘째 시트도 같은 자리에 격자·도가니·불꽃·제단을 그렸다.
     - **타우모미터는 Thaumcraft 4의 탐지기(thaumometer) 모양이다**(2026-10-10, MoonScenty 요청). TC4 `scanner.obj`(육각 놋쇠 틀)와 가운데 유리 화면(`scanscreen.png`)을 아이템 모델로 굽는다(`LegacyScannerModel`). 옛 Wavefront 로더로 읽던 것이라 v를 뒤집는다.
-      - 1인칭은 TC4대로 양팔로 눈앞에 들어 올린다(2026-12-29, `client/ThaumometerInHand`). 유리가 화면 한가운데에 정면으로 놓이고, 유리 크기(약 26°)가 노드가 드러나는 범위(0.44라디안)와 맞는다. 전에는 "아이템은 쥐는 팔을 그릴 수 없다"고 보고 오른쪽 아래에 비스듬히 세워 두었는데, `RenderHandEvent`로 된다.
+      - 1인칭은 TC4대로 양팔로 눈앞에 들어 올린다(2026-12-29, `client/ThaumometerInHand`). 유리가 화면 한가운데에 정면으로 놓이고, 유리 크기(약 26°)가 노드가 드러나는 범위(0.44라디안)와 맞는다. 전에는 "아이템은 쥐는 팔을 그릴 수 없다"고 보고 오른쪽 아래에 비스듬히 세워 두었다.
+      - 그리기는 `ItemInHandRenderer.renderHandsWithItems` 맨 앞에서 가로챈다(2026-12-30, `mixin/client/ItemInHandRendererMixin`, 이 모드의 첫 mixin). `RenderHandEvent`로는 그보다 먼저 제 팔을 그리는 모드(Punchy)를 막지 못해 손이 셋이 되었다. Punchy는 왼손 물건을 숨기므로 그때는 양팔을 다 그린다.
+      - 스캔 대상은 TC4 `EntityUtils.getPointedEntity`대로 고른다(2026-12-30): 10칸 안에서 눈에 보이는 모든 엔티티, 둘레 0.8 여유. 전에는 손으로 때릴 수 있는 것만 골라 떨어진 아이템이 빠졌다.
       - TC4에 없던 왼손: 왼손에 다른 것을 들면 그쪽 팔은 그리지 않고, Thaumometer를 왼손에 들면 옆에 작게 세운다. 이때는 TC4처럼 손에 든 것으로 치지 않아 노드가 드러나지 않는다.
       - TC4의 `isVisibleTo`는 시야각 설정이 0~1이던 때의 식이라 1.7.10에서는 늘 참이었다. 의도대로 유리 안에서만 드러나게 한다. 시야각 70° 아래에서는 유리가 덮는 각을 따른다.
       - 완드와 마찬가지로 `BakedModelWrapper`는 쥐는 변환과 그릴 모델 목록을 감싼 모델에 넘기므로 둘 다 직접 덮어써야 한다. 완드도 이 때문에 원본 모양이 아니라 우리 JSON으로 그려졌을 것이라 같은 날 고쳤다.

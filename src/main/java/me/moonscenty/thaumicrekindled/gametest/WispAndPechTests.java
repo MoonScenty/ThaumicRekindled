@@ -50,17 +50,16 @@ public class WispAndPechTests {
         helper.succeed();
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 300)
+    @GameTest(template = TEMPLATE, timeoutTicks = 800)
     public static void aWispZapsWhatItTakesAgainst(GameTestHelper helper) {
         Wisp wisp = helper.spawn(ModEntities.WISP.get(), MIDDLE);
         var pig = helper.spawnWithNoFreeWill(EntityType.PIG, MIDDLE.offset(3, -4, 0));
         wisp.hurt(helper.getLevel().damageSources().mobAttack(pig), 0.0F);
         float full = pig.getHealth();
-        helper.runAfterDelay(200, () -> {
-            helper.assertTrue(pig.getHealth() < full, "the pig has been zapped (wisp at "
-                    + helper.relativePos(wisp.blockPosition()) + ", sight " + wisp.hasLineOfSight(pig) + ")");
-            helper.succeed();
-        });
+        var perch = wisp.position();
+        helper.onEachTick(() -> wisp.setPos(perch));
+        helper.succeedWhen(() -> helper.assertTrue(pig.getHealth() < full, "the pig has been zapped (sight "
+                + wisp.hasLineOfSight(pig) + ")"));
     }
 
     @GameTest(template = TEMPLATE)

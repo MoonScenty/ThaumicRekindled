@@ -11,8 +11,11 @@ import me.moonscenty.thaumicrekindled.player.PlayerKnowledge;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Marker;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -27,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class Scanning {
     public static final double REACH = 9.0;
+    private static final double ENTITY_REACH = 10.0;
     // original's values: the scanning soft cap per aspect, and what a new aspect adds
     private static final int DISCOVERY_BONUS = 2;
 
@@ -40,9 +44,9 @@ public final class Scanning {
 
         // an entity in the way is read before the block behind it
         BlockHitResult block = level.clip(new ClipContext(eye, aim, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-        double blockDistance = block.getType() == HitResult.Type.MISS ? REACH * REACH : eye.distanceToSqr(block.getLocation());
+        double blockDistance = block.getType() == HitResult.Type.MISS ? ENTITY_REACH * ENTITY_REACH : eye.distanceToSqr(block.getLocation());
 
-        EntityHitResult hit = findEntity(player, eye, aim, blockDistance);
+        EntityHitResult hit = findEntity(player, eye, blockDistance);
         if (hit != null) {
             return Optional.of(ScanTarget.of(hit.getEntity()));
         }
@@ -158,26 +162,40 @@ public final class Scanning {
         return added;
     }
 
-    public static boolean readable(Entity entity) {
-        return !entity.isSpectator() && entity.isPickable();
+    // technical entities with nothing to see
+    private static boolean readable(Player player, Entity entity) {
+        return !entity.isSpectator() && !(entity instanceof Display) && !(entity instanceof Interaction)
+                && !(entity instanceof Marker) && entity.getRootVehicle() != player.getRootVehicle();
     }
 
-    private static EntityHitResult findEntity(Player player, Vec3 eye, Vec3 aim, double maxDistanceSqr) {
-        AABB search = player.getBoundingBox().expandTowards(player.getLookAngle().scale(REACH)).inflate(1);
+    // original EntityUtils.getPointedEntity: anything in plain sight, dropped items too, with 0.8 to spare around it
+    private static EntityHitResult findEntity(Player player, Vec3 eye, double maxDistanceSqr) {
+        Vec3 reach = player.getLookAngle().scale(ENTITY_REACH);
+        Vec3 aim = eye.add(reach);
         EntityHitResult closest = null;
         double closestDistance = maxDistanceSqr;
 
-        for (Entity candidate : player.level().getEntities(player, search, Scanning::readable)) {
-            Optional<Vec3> touch = candidate.getBoundingBox().inflate(0.3).clip(eye, aim);
-            if (touch.isEmpty()) {
+        for (Entity candidate : player.level().getEntities(player, player.getBoundingBox().expandTowards(reach),
+                entity -> readable(player, entity))) {
+            if (candidate.distanceTo(player) < 0.5F) {
                 continue;
             }
-            double distance = eye.distanceToSqr(touch.get());
-            if (distance < closestDistance) {
+            AABB box = candidate.getBoundingBox().inflate(Math.max(0.8F, candidate.getPickRadius()));
+            Vec3 touch = box.contains(eye) ? eye : box.clip(eye, aim).orElse(null);
+            if (touch == null) {
+                continue;
+            }
+            double distance = eye.distanceToSqr(touch);
+            if (distance < closestDistance && inSight(player, eye, candidate)) {
                 closestDistance = distance;
-                closest = new EntityHitResult(candidate, touch.get());
+                closest = new EntityHitResult(candidate, touch);
             }
         }
         return closest;
+    }
+
+    private static boolean inSight(Player player, Vec3 eye, Entity entity) {
+        return player.level().clip(new ClipContext(eye, entity.getEyePosition(), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
     }
 }
