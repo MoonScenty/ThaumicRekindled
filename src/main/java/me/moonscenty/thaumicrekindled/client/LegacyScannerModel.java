@@ -41,8 +41,8 @@ public class LegacyScannerModel extends BakedModelWrapper<BakedModel> {
     private static final ItemTransforms HELD = new ItemTransforms(
             transform(70, 0, 0, 0, 1, 0, 0.55F),
             transform(70, 0, 0, 0, 1, 0, 0.55F),
-            transform(80, 0, 0, 0, 3, -2, 0.9F),
-            transform(80, 0, 0, 0, 3, -2, 0.9F),
+            transform(80, -90, 0, 0, 3, -2, 0.9F),
+            transform(80, 90, 0, 0, 3, -2, 0.9F),
             transform(0, 0, 0, 0, 0, 0, 1.0F),
             transform(60, 30, 0, 0, 0, 0, 1.2F),
             transform(0, 0, 0, 0, 2, 0, 0.5F),
@@ -50,6 +50,7 @@ public class LegacyScannerModel extends BakedModelWrapper<BakedModel> {
 
     private static final LegacyCached<List<BakedQuad>> QUADS = new LegacyCached<>(() -> LegacyModels.mesh(
             LegacyAssets.SCANNER_MESH).map(LegacyScannerModel::bake).orElse(List.of()));
+    private static final LegacyCached<List<BakedQuad>> GLASS = new LegacyCached<>(LegacyScannerModel::bakeGlass);
 
     public LegacyScannerModel(BakedModel ours) {
         super(ours);
@@ -60,7 +61,7 @@ public class LegacyScannerModel extends BakedModelWrapper<BakedModel> {
                 new Vector3f(scale, scale, scale));
     }
 
-    private static boolean legacy() {
+    static boolean legacy() {
         return LegacyModels.mesh(LegacyAssets.SCANNER_MESH).isPresent();
     }
 
@@ -89,6 +90,15 @@ public class LegacyScannerModel extends BakedModelWrapper<BakedModel> {
         pose.scale(SCALE, SCALE, SCALE);
     }
 
+    static void fromModelSpace(PoseStack pose) {
+        pose.scale(1.0F / SCALE, 1.0F / SCALE, 1.0F / SCALE);
+        pose.translate(-MIDDLE, THICK_MIDDLE * SCALE - MIDDLE, -MIDDLE);
+    }
+
+    static List<BakedQuad> glass() {
+        return legacy() ? GLASS.get() : List.of();
+    }
+
     @Override
     public boolean isGui3d() {
         return legacy() || super.isGui3d();
@@ -115,7 +125,6 @@ public class LegacyScannerModel extends BakedModelWrapper<BakedModel> {
     private static List<BakedQuad> bake(LegacyMesh mesh) {
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         TextureAtlasSprite frame = atlas.apply(ThaumicRekindled.id("item/legacy/scanner"));
-        TextureAtlasSprite screen = atlas.apply(ThaumicRekindled.id("item/legacy/scanscreen"));
         List<BakedQuad> out = new ArrayList<>();
         LegacyMesh flipped = mesh.flippedV();
         Vector3f normal = new Vector3f();
@@ -129,13 +138,17 @@ public class LegacyScannerModel extends BakedModelWrapper<BakedModel> {
                 out.add(quad(frame, corners, normal));
             }
         }
+        return List.copyOf(out);
+    }
+
+    private static List<BakedQuad> bakeGlass() {
+        TextureAtlasSprite screen = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+                .apply(ThaumicRekindled.id("item/legacy/scanscreen"));
         float h = SCREEN_HALF;
         float y = SCREEN_HEIGHT;
         float[][] up = {{-h, y, -h, 0, 0}, {-h, y, h, 0, 1}, {h, y, h, 1, 1}, {h, y, -h, 1, 0}};
         float[][] down = {up[3], up[2], up[1], up[0]};
-        out.add(quad(screen, up, new Vector3f(0, 1, 0)));
-        out.add(quad(screen, down, new Vector3f(0, -1, 0)));
-        return List.copyOf(out);
+        return List.of(quad(screen, up, new Vector3f(0, 1, 0)), quad(screen, down, new Vector3f(0, -1, 0)));
     }
 
     private static BakedQuad quad(TextureAtlasSprite sprite, float[][] corners, Vector3f normal) {

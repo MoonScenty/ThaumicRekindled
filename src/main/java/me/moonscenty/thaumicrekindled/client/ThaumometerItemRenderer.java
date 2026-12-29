@@ -1,21 +1,26 @@
 package me.moonscenty.thaumicrekindled.client;
 
+import org.joml.Matrix4f;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 
 import me.moonscenty.thaumicrekindled.aspect.Aspect;
 import me.moonscenty.thaumicrekindled.aspect.AspectList;
+import me.moonscenty.thaumicrekindled.client.legacy.LegacyRenderTypes;
 import me.moonscenty.thaumicrekindled.research.ScanTarget;
 import me.moonscenty.thaumicrekindled.research.Scanning;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.entity.ItemRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -37,17 +42,25 @@ public class ThaumometerItemRenderer extends BlockEntityWithoutLevelRenderer {
         Minecraft client = Minecraft.getInstance();
         ItemRenderer items = client.getItemRenderer();
         BakedModel model = items.getModel(stack, client.level, client.player, 0);
+        RenderType sheet = context.firstPerson() || context == ItemDisplayContext.GUI
+                ? Sheets.translucentCullBlockSheet() : Sheets.translucentItemSheet();
         items.renderModelLists(model, stack, light, overlay, pose,
-                ItemRenderer.getFoilBufferDirect(buffers, Sheets.translucentItemSheet(), true, stack.hasFoil()));
+                ItemRenderer.getFoilBufferDirect(buffers, sheet, true, stack.hasFoil()));
         LocalPlayer player = client.player;
+        items.renderQuadList(pose, buffers.getBuffer(sheet), LegacyScannerModel.glass(), stack,
+                player == null ? light : glow(player, 0), overlay);
         if (player == null || !context.firstPerson() || !client.options.getCameraType().isFirstPerson()) {
             return;
+        }
+        if (buffers instanceof MultiBufferSource.BufferSource source) {
+            source.endBatch(sheet);
         }
         pose.pushPose();
         LegacyScannerModel.toModelSpace(pose);
         pose.translate(0.0F, 0.11F, 0.0F);
         pose.mulPose(Axis.XP.rotationDegrees(90.0F));
         pose.mulPose(Axis.ZP.rotationDegrees(90.0F));
+        pose.scale(2.5F, 2.5F, 2.5F);
         pose.translate(0.0F, 0.0F, -0.01F);
         screen(pose, buffers, client.font, player);
         pose.popPose();
@@ -116,12 +129,12 @@ public class ThaumometerItemRenderer extends BlockEntityWithoutLevelRenderer {
         int red = (colour >> 16) & 0xFF;
         int green = (colour >> 8) & 0xFF;
         int blue = colour & 0xFF;
-        VertexConsumer quad = buffers.getBuffer(RenderType.text(aspect.value().icon()));
+        VertexConsumer quad = buffers.getBuffer(LegacyRenderTypes.glowBothSides(aspect.value().icon()));
         var matrix = pose.last().pose();
-        quad.addVertex(matrix, x, y + 16, 0).setColor(red, green, blue, 255).setUv(0, 1).setLight(light);
-        quad.addVertex(matrix, x + 16, y + 16, 0).setColor(red, green, blue, 255).setUv(1, 1).setLight(light);
-        quad.addVertex(matrix, x + 16, y, 0).setColor(red, green, blue, 255).setUv(1, 0).setLight(light);
-        quad.addVertex(matrix, x, y, 0).setColor(red, green, blue, 255).setUv(0, 0).setLight(light);
+        corner(quad, matrix, x, y + 16, 0, 1, red, green, blue);
+        corner(quad, matrix, x + 16, y + 16, 1, 1, red, green, blue);
+        corner(quad, matrix, x + 16, y, 1, 0, red, green, blue);
+        corner(quad, matrix, x, y, 0, 0, red, green, blue);
         if (amount > 0) {
             pose.pushPose();
             pose.scale(0.5F, 0.5F, 0.5F);
@@ -131,5 +144,11 @@ public class ThaumometerItemRenderer extends BlockEntityWithoutLevelRenderer {
                     pose.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
             pose.popPose();
         }
+    }
+
+    private static void corner(VertexConsumer quad, Matrix4f matrix, float x, float y, float u, float v, int red,
+            int green, int blue) {
+        quad.addVertex(matrix, x, y, 0.0F).setColor(red, green, blue, 255).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0.0F, 0.0F, 1.0F);
     }
 }

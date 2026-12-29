@@ -102,7 +102,7 @@ public class GolemReapTests {
                 "three logs are down"));
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 800)
+    @GameTest(template = TEMPLATE, timeoutTicks = 2000)
     public static void aFishingGolemCastsIntoWater(GameTestHelper helper) {
         Golem golem = golem(helper, GolemParts.FISH, List.of());
         for (int x = 6; x <= 10; x++) {

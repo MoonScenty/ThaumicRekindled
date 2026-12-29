@@ -44,7 +44,10 @@ public final class NodeSight {
             return true;
         }
         Minecraft client = Minecraft.getInstance();
-        double cone = fov + (client.options.fov().get() - 70) / 40.0F / 2.0F;
+        double half = Math.toRadians(client.options.fov().get() / 2.0);
+        // the linear rule closes the cone below 70 degrees, so there it follows the glass's size on screen
+        double glass = Math.atan(Math.tan(fov) * Math.tan(half) / Math.tan(Math.toRadians(35.0)));
+        double cone = Math.max(fov + (client.options.fov().get() - 70) / 40.0F / 2.0F, glass);
         double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double reach = Math.sqrt(viewer.distanceToSqr(pos.getX(), pos.getY(), pos.getZ()));
         if (reach >= 400.0) {
